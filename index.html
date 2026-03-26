@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1학년 3반 일정 조회 시스템</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- 폰트 설정 (Pretendard) -->
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body { font-family: 'Pretendard', sans-serif; }
+    /* 스크롤바 숨기기 (깔끔한 UI) */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  </style>
+
+  <!-- React, ReactDOM, Lucide Icons 가져오기 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.292.0"
+      }
+    }
+  </script>
+  
+  <!-- Babel (브라우저에서 JSX 컴파일) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50">
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    import React, { useState } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { 
+      Search, ClipboardEdit, CheckCircle2, XCircle, ArrowLeft, 
+      Send, Clock, UtensilsCrossed, Moon, Settings, Trash2, Lock, Unlock, 
+      BookOpenCheck, Users, User, Pencil, GraduationCap, Sparkles, ChevronRight
+    } from 'lucide-react';
+
+    // CSV 파일(자습석식현황 & 방과후수업 1학기) 데이터를 정밀 통합한 최종 데이터베이스
+    const INITIAL_STUDENT_DATA = [
+      { id: "10301", name: "강다현", birth: "1126", afterSchool: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "학원", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10302", name: "김규린", birth: "0908", afterSchool: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "한국사산책(박성훈)", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10303", name: "김담원", birth: "0129", afterSchool: { Mon: "물리(최순학)", Tue: "코스모스수학(최윤정)", Wed: "코스모스영어(김유림)", Thu: "화학(모서현)", Fri: "코스모스수학(최윤정)" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: "자습함" } },
+      { id: "10304", name: "김민주", birth: "0527", afterSchool: { Mon: "학원", Tue: "학원", Wed: "수학개념(전혜린)", Thu: "학원", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10305", name: "김시언", birth: "0222", afterSchool: { Mon: "자습", Tue: "자습", Wed: "자습", Thu: "자습", Fri: "자습" }, nightStudy: { Mon: "과외", Tue: "학원", Wed: "과외", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10306", name: "김윤하", birth: "0911", afterSchool: { Mon: "국어고전(이연서)", Tue: "과학통합(지현우)", Wed: "과외", Thu: "독서실", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "과외", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: true, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10307", name: "김지연", birth: "1107", afterSchool: { Mon: "국어고전(이연서)", Tue: "국어현대(김유진)", Wed: "학원", Thu: "영어모의고사(정수현)", Fri: "학원" }, nightStudy: { Mon: "자습", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: true, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: "자습함", Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: "자습함", SatPM: "자습함", SunPM: "자습함" } },
+      { id: "10308", name: "김태윤", birth: "1101", afterSchool: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "학원", Fri: "자습" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10309", name: "박소율", birth: "0316", afterSchool: { Mon: "자습", Tue: "코스모스국어(조현지)", Wed: "자습", Thu: "자습", Fri: "코스모스국어(조현지)" }, nightStudy: { Mon: "자습", Tue: "자습", Wed: "학원", Thu: "자습", Fri: "학원" }, dinner: { Mon: true, Tue: true, Wed: false, Thu: true, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: "자습함", SunPM: false } },
+      { id: "10310", name: "박자우", birth: "0708", afterSchool: { Mon: "독서실", Tue: "과외", Wed: "자습", Thu: "과외", Fri: "과외" }, nightStudy: { Mon: "독서실", Tue: "과외", Wed: "자습", Thu: "과외", Fri: "과외" }, dinner: { Mon: false, Tue: false, Wed: true, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10311", name: "박지이", birth: "0423", afterSchool: { Mon: "자습", Tue: "과외", Wed: "자습", Thu: "과외", Fri: "과외" }, nightStudy: { Mon: "학원", Tue: "과외", Wed: "학원", Thu: "과외", Fri: "과외" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10312", name: "성예원", birth: "1224", afterSchool: { Mon: "학원", Tue: "학원", Wed: "국어고전(이연서)", Thu: "학원", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: "자습함" } },
+      { id: "10313", name: "심윤이", birth: "0924", afterSchool: { Mon: "체대입시", Tue: "자습", Wed: "자습", Thu: "자습", Fri: "자습" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "과외", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10314", name: "안나영", birth: "1102", afterSchool: { Mon: "영어구문(김유림)", Tue: "자습", Wed: "수학개념(전혜린)", Thu: "한국사산책(박성훈)", Fri: "자습" }, nightStudy: { Mon: "자습", Tue: "자습", Wed: "자습", Thu: "자습", Fri: "자습" }, dinner: { Mon: true, Tue: true, Wed: true, Thu: true, Fri: false }, midnightStudy: { Mon: "자습함", Tue: false, Wed: false, Thu:"자습함", Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10315", name: "안지윤", birth: "0112", afterSchool: { Mon: "물리(최순학)", Tue: "국어현대(김유진)", Wed: "자습", Thu: "학원", Fri: "현대무용" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "학원", Thu: "학원", Fri: "자습" }, dinner: { Mon: false, Tue: true, Wed: false, Thu: false, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10316", name: "양서인", birth: "1111", afterSchool: { Mon: "코스모스수학(명민하)", Tue: "과학통합(지현우)", Wed: "코스모스영어(김유림)", Thu: "코스모스수학(명민하)", Fri: "자습" }, nightStudy: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "학원", Fri: "자습" }, dinner: { Mon: true, Tue: false, Wed: true, Thu: false, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu:"자습함", Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10317", name: "양유현", birth: "0615", afterSchool: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "자습", Fri: "학원" }, nightStudy: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "자습", Fri: "학원" }, dinner: { Mon: true, Tue: false, Wed: true, Thu: true, Fri: false }, midnightStudy: { Mon: false, Tue: "자습함", Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10318", name: "엄예선", birth: "0915", afterSchool: { Mon: "학원", Tue: "국어현대(김유진)", Wed: "국어고전(이연서)", Thu: "학원", Fri: "영어모의고사(정수현)" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "자습", Thu: "학원", Fri: "자습" }, dinner: { Mon: false, Tue: true, Wed: true, Thu: false, Fri: true }, midnightStudy: { Mon: false, Tue: "자습함", Wed: "자습함", Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: "자습함" } },
+      { id: "10319", name: "이소연", birth: "0425", afterSchool: { Mon: "학원", Tue: "코스모스수학(최윤정)", Wed: "학원", Thu: "코스모스영어(김유림)", Fri: "코스모스수학(최윤정)" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "학원", Thu: "자습", Fri: "자습" }, dinner: { Mon: false, Tue: true, Wed: false, Thu: true, Fri: true }, midnightStudy: { Mon: false, Tue: "자습함", Wed: false, Thu: "자습함", Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: "자습함" } },
+      { id: "10320", name: "이소윤", birth: "1227", afterSchool: { Mon: "자습", Tue: "수학유형(왕다해)", Wed: "독서실", Thu: "자습", Fri: "자습" }, nightStudy: { Mon: "자습", Tue: "자습", Wed: "독서실", Thu: "자습", Fri: "자습" }, dinner: { Mon: true, Tue: true, Wed: false, Thu: true, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10321", name: "이유빈", birth: "0514", afterSchool: { Mon: "물리(최순학)", Tue: "코스모스국어(조현지)", Wed: "코스모스영어(김유림)", Thu: "자습", Fri: "코스모스국어(조현지)" }, nightStudy: { Mon: "자습", Tue: "학원", Wed: "자습", Thu: "학원", Fri: "자습" }, dinner: { Mon: true, Tue: false, Wed: true, Thu: false, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: "자습함", SatPM: "자습함", SunPM: false } },
+      { id: "10322", name: "임유담", birth: "1226", afterSchool: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "자습" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10323", name: "장현서", birth: "0619", afterSchool: { Mon: "학원", Tue: "자습", Wed: "자습", Thu: "자습", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "학원", Wed: "학원", Thu: "학원", Fri: "학원" }, dinner: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10324", name: "정다인", birth: "0801", afterSchool: { Mon: "자습", Tue: "코스모스국어(조현지)", Wed: "자습", Thu: "자습", Fri: "코스모스국어(조현지)" }, nightStudy: { Mon: "자습", Tue: "자습", Wed: "자습", Thu: "자습", Fri: "자습" }, dinner: { Mon: true, Tue: true, Wed: true, Thu: true, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10325", name: "조희재", birth: "0407", afterSchool: { Mon: "물리(최순학)", Tue: "학원", Wed: "자습", Thu: "화학(모서현)", Fri: "학원" }, nightStudy: { Mon: "자습", Tue: "학원", Wed: "학원", Thu: "자습", Fri: "학원" }, dinner: { Mon: true, Tue: false, Wed: false, Thu: true, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: "자습함", SatPM: "자습함", SunPM: false } },
+      { id: "10326", name: "최아연", birth: "0309", afterSchool: { Mon: "학원", Tue: "과학통합(지현우)", Wed: "국어고전(이연서)", Thu: "학원", Fri: "자습" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "자습", Thu: "학원", Fri: "자습" }, dinner: { Mon: false, Tue: true, Wed: true, Thu: false, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10327", name: "한도경", birth: "0726", afterSchool: { Mon: "영어구문(김유림)", Tue: "자습", Wed: "수학개념(전혜린)", Thu: "자습", Fri: "현대무용" }, nightStudy: { Mon: "자습", Tue: "자습", Wed: "학원", Thu: "자습", Fri: "자습" }, dinner: { Mon: true, Tue: true, Wed: false, Thu: true, Fri: true }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } },
+      { id: "10328", name: "함서현", birth: "0913", afterSchool: { Mon: "학원", Tue: "영어구문(김유림)", Wed: "학원", Thu: "수학유형(왕다해)", Fri: "학원" }, nightStudy: { Mon: "학원", Tue: "자습", Wed: "학원", Thu: "자습", Fri: "학원" }, dinner: { Mon: false, Tue: true, Wed: false, Thu: true, Fri: false }, midnightStudy: { Mon: false, Tue: false, Wed: false, Thu: false, Fri: false }, weekend: { SatAM: false, SatPM: false, SunPM: false } }
+    ];
+
+    const App = () => {
+      const [view, setView] = useState('search');
+      const [searchId, setSearchId] = useState('');
+      const [searchBirth, setSearchBirth] = useState('');
+      const [currentStudent, setCurrentStudent] = useState(null);
+      const [requestForm, setRequestForm] = useState({ id: '', name: '', memo: '' });
+      const [submittedRequests, setSubmittedRequests] = useState([]);
+      const [adminPassword, setAdminPassword] = useState('');
+      const [showToast, setShowToast] = useState(false);
+      const [adminTab, setAdminTab] = useState('requests');
+      const [accessMode, setAccessMode] = useState('student');
+
+      const handleSearch = (e) => {
+        e.preventDefault();
+        const student = INITIAL_STUDENT_DATA.find(s => s.id === searchId && s.birth === searchBirth);
+        if (student) {
+          setAccessMode('student');
+          setCurrentStudent(student);
+          setView('result');
+          setSearchBirth('');
+        } else {
+          alert("학번과 생일(4자리) 정보가 일치하지 않습니다.");
+        }
+      };
+
+      const selectStudentFromAdmin = (student) => {
+        setAccessMode('admin');
+        setCurrentStudent(student);
+        setView('result');
+      };
+
+      const handleRequestSubmit = (e) => {
+        e.preventDefault();
+        const newRequest = {
+          id: `req_${Date.now()}`,
+          studentId: requestForm.id,
+          name: requestForm.name,
+          memo: requestForm.memo,
+          date: new Date().toLocaleDateString()
+        };
+        setSubmittedRequests([newRequest, ...submittedRequests]);
+        setShowToast(true);
+        setTimeout(() => {
+          setShowToast(false);
+          setView('search');
+          setRequestForm({ id: '', name: '', memo: '' });
+        }, 2000);
+      };
+
+      const handleAdminAuth = (e) => {
+        e.preventDefault();
+        if (adminPassword === '1234') {
+          setView('admin_panel');
+          setAdminPassword('');
+        } else {
+          alert("비밀번호가 틀렸습니다.");
+        }
+      };
+
+      const deleteRequest = (id) => {
+        setSubmittedRequests(submittedRequests.filter(req => req.id !== id));
+      };
+
+      const handleGoBack = () => {
+        if (accessMode === 'admin') setView('admin_panel');
+        else setView('search');
+      };
+
+      const days = [
+        { key: 'Mon', label: '월요일' },
+        { key: 'Tue', label: '화요일' },
+        { key: 'Wed', label: '수요일' },
+        { key: 'Thu', label: '목요일' },
+        { key: 'Fri', label: '금요일' }
+      ];
+
+      const formatAfterSchool = (val) => {
+        if (!val) return { text: "정보 없음", type: "none", icon: <Clock size={28} /> };
+        if (val === "자습") return { text: "방과후자습", type: "study", icon: <Pencil size={28} /> };
+        if (["학원", "과외", "독서실"].some(k => val.includes(k))) return { text: val, type: "external", icon: <GraduationCap size={28} /> };
+        return { text: val, type: "class", icon: <BookOpenCheck size={28} /> };
+      };
+
+      const formatStudyStatus = (val) => {
+        if (!val || val === false) return { text: "자습 안함", active: false, type: "none" };
+        if (val === true || val === "1" || val === "자습" || val === "자습함") return { text: "자습함", active: true, type: "study" };
+        return { text: val, active: true, type: "external" };
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center p-4 font-sans text-slate-900 pb-20">
+          <header className="w-full max-w-md mb-8 pt-10 text-center text-slate-900">
+            <h1 className="text-3xl font-black tracking-tight mb-2 uppercase italic">1학년 3반 일정 조회</h1>
+            <div className="inline-block px-4 py-1.5 bg-slate-200 text-slate-800 rounded-lg text-sm font-bold border border-slate-300 shadow-sm">
+              2026 학년도 학급 시스템
+            </div>
+          </header>
+
+          <main className="w-full max-w-md flex-grow">
+            
+            {/* VIEW: Login */}
+            {view === 'search' && (
+              <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 p-8 space-y-8">
+                <div className="text-center space-y-2">
+                  <div className="mx-auto bg-slate-900 w-20 h-20 rounded-3xl flex items-center justify-center text-white mb-4 shadow-lg">
+                    <Lock size={40} />
+                  </div>
+                  <h2 className="text-2xl font-black text-slate-900 tracking-tight">STUDENT LOGIN</h2>
+                  <p className="text-slate-500 font-bold text-sm tracking-tight text-center leading-relaxed">학번과 생일 4자리를 입력하여<br/>본인의 개인 일정을 확인하세요</p>
+                </div>
+                <form onSubmit={handleSearch} className="space-y-6">
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] block text-center">Student ID</label>
+                    <input
+                      type="text"
+                      placeholder="103XX"
+                      className="w-full px-6 py-5 rounded-2xl bg-slate-50 border-2 border-slate-100 focus:border-slate-900 transition-all text-center text-3xl font-black tracking-widest outline-none shadow-inner"
+                      value={searchId}
+                      onChange={(e) => setSearchId(e.target.value)}
+                      maxLength={5}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] block text-center">Password (MMDD)</label>
+                    <input
+                      type="password"
+                      placeholder="●●●●"
+                      className="w-full px-6 py-5 rounded-2xl bg-slate-50 border-2 border-slate-100 focus:border-slate-900 transition-all text-center text-3xl font-black tracking-[0.5em] outline-none shadow-inner"
+                      value={searchBirth}
+                      onChange={(e) => setSearchBirth(e.target.value)}
+                      maxLength={4}
+                      inputMode="numeric"
+                      required
+                    />
+                  </div>
+                  <button type="submit" className="w-full bg-slate-900 hover:bg-black text-white font-black py-6 rounded-2xl transition-all shadow-xl active:scale-95 text-xl tracking-widest uppercase">Verify Identity</button>
+                </form>
+                <div className="pt-4 border-t border-slate-50 text-center">
+                  <button onClick={() => setView('request')} className="text-xs font-black text-slate-400 hover:text-slate-800 transition-colors">정보 불일치 또는 로그인 오류 문의</button>
+                </div>
+              </div>
+            )}
+
+            {/* VIEW: Result */}
+            {view === 'result' && currentStudent && (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between bg-white p-6 rounded-[1.5rem] shadow-lg border-b-4 border-slate-900 sticky top-2 z-10">
+                  <div>
+                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Identity Confirmed</p>
+                    <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">{currentStudent.id} {currentStudent.name}</h2>
+                  </div>
+                  <button onClick={handleGoBack} className="p-3 bg-slate-100 rounded-2xl text-slate-900 hover:bg-slate-200 border border-slate-200">
+                    <ArrowLeft size={24} />
+                  </button>
+                </div>
+
+                <div className="space-y-6">
+                  {days.map((day) => {
+                    const after = formatAfterSchool(currentStudent.afterSchool[day.key]);
+                    const night = formatStudyStatus(currentStudent.nightStudy[day.key]);
+                    const midnight = formatStudyStatus(currentStudent.midnightStudy[day.key]);
+                    const isDinnerApplied = currentStudent.dinner[day.key];
+                    
+                    return (
+                      <div key={day.key} className="bg-white rounded-[2.5rem] overflow-hidden shadow-xl border border-slate-200 border-b-8 border-slate-100">
+                        <div className="bg-slate-900 p-6 flex flex-col gap-4">
+                          <div className="flex justify-between items-center">
+                            <span className="text-2xl font-black text-white tracking-tight uppercase italic">{day.label}</span>
+                          </div>
+                          {isDinnerApplied ? (
+                            <div className="flex items-center justify-between px-6 py-4 rounded-2xl bg-emerald-600 text-white shadow-lg border border-emerald-500">
+                              <div className="flex items-center gap-3">
+                                <UtensilsCrossed size={22}/>
+                                <span className="text-lg font-black tracking-tight uppercase">석식 신청 완료</span>
+                              </div>
+                              <CheckCircle2 size={28}/>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between px-6 py-3 rounded-2xl bg-slate-800 text-slate-500 border border-slate-700 italic">
+                              <div className="flex items-center gap-3 opacity-50">
+                                <UtensilsCrossed size={16}/>
+                                <span className="text-sm font-bold tracking-tight">석식 미신청</span>
+                              </div>
+                              <span className="text-[9px] uppercase font-black opacity-20 tracking-widest">No Entry</span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="p-6 space-y-6 bg-white">
+                          <div className={`p-6 rounded-3xl flex items-center gap-5 border-2 ${after.type === 'class' ? 'bg-blue-50 border-blue-100' : 'bg-slate-50 border-slate-100'}`}>
+                            <div className={`p-4 rounded-2xl ${after.type === 'class' ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-400'}`}>
+                              {after.icon}
+                            </div>
+                            <div className="flex-1">
+                              <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1">After School Info</p>
+                              <h4 className={`text-2xl font-black leading-snug tracking-tight ${after.type === 'class' ? 'text-slate-900' : 'text-slate-500'}`}>{after.text}</h4>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className={`p-6 rounded-3xl border-2 flex flex-col items-center text-center gap-3 ${night.type === 'study' ? 'bg-emerald-50 border-emerald-200' : night.type === 'external' ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 opacity-50'}`}>
+                              <div className="flex items-center gap-2">
+                                <Moon size={22} className={night.active ? (night.type === 'study' ? "text-emerald-600" : "text-amber-600") : "text-slate-300"} />
+                                <span className="text-[11px] font-black text-slate-500 uppercase tracking-tighter">Night Study</span>
+                              </div>
+                              <span className={`text-xl font-black leading-tight tracking-tight ${night.type === 'study' ? 'text-emerald-700' : night.type === 'external' ? 'text-amber-700' : 'text-slate-400'}`}>{night.text}</span>
+                            </div>
+                            <div className={`p-6 rounded-3xl border-2 flex flex-col items-center text-center gap-3 ${midnight.type === 'study' ? 'bg-emerald-50 border-emerald-200' : midnight.type === 'external' ? 'bg-amber-50 border-amber-200' : 'bg-slate-50 border-slate-100 opacity-50'}`}>
+                              <div className="flex items-center gap-2">
+                                <Sparkles size={22} className={midnight.active ? (midnight.type === 'study' ? "text-emerald-600" : "text-amber-600") : "text-slate-300"} />
+                                <span className="text-[11px] font-black text-slate-500 uppercase tracking-tighter">Midnight Study</span>
+                              </div>
+                              <span className={`text-xl font-black leading-tight tracking-tight ${midnight.type === 'study' ? 'text-emerald-700' : midnight.type === 'external' ? 'text-amber-700' : 'text-slate-400'}`}>{midnight.text}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="p-8 bg-white rounded-[2.5rem] border-4 border-dashed border-slate-100 shadow-inner">
+                    <h3 className="text-center font-black text-slate-300 text-xs uppercase tracking-[0.25em] mb-6">Weekend Record</h3>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { label: '토 오전', val: currentStudent.weekend.SatAM },
+                        { label: '토 오후', val: currentStudent.weekend.SatPM },
+                        { label: '일 오후', val: currentStudent.weekend.SunPM }
+                      ].map((w, idx) => (
+                        <div key={idx} className={`p-4 rounded-2xl text-center border-2 ${w.val ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-50 border-slate-100'}`}>
+                          <p className="text-[10px] font-black text-slate-400 mb-2 uppercase">{w.label}</p>
+                          <p className={`text-sm font-black tracking-tight ${w.val ? 'text-slate-800' : 'text-slate-300'}`}>{w.val || "미참여"}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <button onClick={() => { setRequestForm({ ...requestForm, id: currentStudent.id, name: currentStudent.name }); setView('request'); }} className="w-full mt-4 bg-slate-900 text-white font-black py-7 rounded-[2.5rem] flex items-center justify-center gap-4 shadow-2xl hover:bg-black active:scale-95 transition-all text-xl tracking-tight uppercase border-b-8 border-black">
+                  <ClipboardEdit size={28} /> 정보 수정 요청하기
+                </button>
+              </div>
+            )}
+
+            {/* VIEW: Request Form */}
+            {view === 'request' && (
+              <div className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-200 p-8 space-y-8">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-3xl font-black text-slate-900 tracking-tight uppercase">Update Request</h2>
+                  <button onClick={() => setView('search')} className="p-2 text-slate-300 hover:text-rose-500">
+                    <XCircle size={40} />
+                  </button>
+                </div>
+                <div className="bg-slate-50 border-l-8 border-slate-900 p-5 rounded-r-2xl shadow-inner">
+                  <p className="text-base font-bold text-slate-800 leading-relaxed tracking-tight">정보가 상이한 경우 구체적인 사유를 남겨주세요.</p>
+                </div>
+                <form onSubmit={handleRequestSubmit} className="space-y-6">
+                  <div className="grid grid-cols-2 gap-5">
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block text-center">Student ID</label>
+                      <input type="text" className="w-full px-5 py-5 rounded-2xl bg-slate-50 border-2 border-slate-100 font-black text-center text-xl outline-none text-slate-400" value={requestForm.id} disabled />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block text-center">Name</label>
+                      <input type="text" className="w-full px-5 py-5 rounded-2xl bg-slate-50 border-2 border-slate-100 font-black text-center text-xl outline-none text-slate-400" value={requestForm.name} disabled />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block text-center">Description</label>
+                    <textarea placeholder="틀린 내용을 적어주세요." rows={6} className="w-full px-6 py-5 rounded-3xl border-2 border-slate-100 focus:border-slate-900 outline-none resize-none font-bold text-lg shadow-sm" value={requestForm.memo} onChange={(e) => setRequestForm({...requestForm, memo: e.target.value})} required></textarea>
+                  </div>
+                  <button type="submit" className="w-full bg-slate-900 text-white font-black py-6 rounded-[2.5rem] flex items-center justify-center gap-4 shadow-xl active:scale-95 transition-all text-xl tracking-tight uppercase border-b-8 border-black">Submit Message</button>
+                </form>
+              </div>
+            )}
+
+            {/* VIEW: Admin Panel */}
+            {(view === 'admin_auth' || view === 'admin_panel') && (
+              <div>
+                {view === 'admin_auth' ? (
+                  <div className="bg-slate-900 text-white rounded-[3rem] p-12 shadow-2xl space-y-10 border border-slate-800">
+                    <div className="text-center space-y-4">
+                      <div className="mx-auto bg-slate-800 w-24 h-24 rounded-3xl flex items-center justify-center text-white border border-slate-700 shadow-xl">
+                        <Settings size={48} />
+                      </div>
+                      <h2 className="text-3xl font-black tracking-tight uppercase">Admin Console</h2>
+                      <p className="text-slate-500 font-bold tracking-tight uppercase text-xs tracking-widest">Teacher Auth Required</p>
+                    </div>
+                    <form onSubmit={handleAdminAuth} className="space-y-6">
+                      <input type="password" placeholder="PASSWORD" className="w-full px-6 py-6 rounded-3xl bg-slate-800 border-2 border-slate-700 focus:border-white outline-none text-center text-4xl font-black tracking-[0.5em] shadow-inner" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} autoFocus required />
+                      <button type="submit" className="w-full bg-white text-slate-900 font-black py-6 rounded-3xl transition-all shadow-xl text-xl tracking-widest uppercase border-b-8 border-slate-200">Connect</button>
+                      <button type="button" onClick={() => setView('search')} className="w-full py-2 text-slate-500 font-black hover:text-white transition-colors uppercase tracking-widest text-xs">Cancel Authority</button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="bg-slate-900 text-white p-6 rounded-[2rem] flex items-center justify-between shadow-2xl border border-slate-800">
+                       <div className="flex items-center gap-3">
+                         <Settings size={28} className="text-slate-400" />
+                         <h2 className="text-2xl font-black tracking-widest uppercase italic font-black">Admin Central</h2>
+                       </div>
+                       <button onClick={() => setView('search')} className="p-3 bg-slate-800 rounded-2xl hover:bg-rose-600 transition-all shadow-md"><XCircle size={28} /></button>
+                    </div>
+                    <div className="flex bg-white rounded-3xl p-2 shadow-lg border border-slate-200">
+                      <button onClick={() => setAdminTab('requests')} className={`flex-1 py-4 text-xs font-black rounded-2xl transition-all flex items-center justify-center gap-2 ${adminTab === 'requests' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-400 font-bold'}`}>수정 요청 ({submittedRequests.length})</button>
+                      <button onClick={() => setAdminTab('all_students')} className={`flex-1 py-4 text-xs font-black rounded-2xl transition-all flex items-center justify-center gap-2 ${adminTab === 'all_students' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-400 font-bold'}`}>전체 명단 조회</button>
+                    </div>
+                    {adminTab === 'requests' ? (
+                      <div className="space-y-4">
+                        {submittedRequests.length === 0 ? (
+                          <div className="bg-white p-24 rounded-[3rem] border-4 border-dashed border-slate-100 text-center shadow-inner">
+                            <CheckCircle2 size={80} className="text-slate-100 mx-auto mb-6" />
+                            <p className="text-slate-400 font-black text-xl tracking-tight uppercase italic opacity-30">No Requests Pending</p>
+                          </div>
+                        ) : (
+                          submittedRequests.map((req) => (
+                            <div key={req.id} className="bg-white rounded-[2rem] border border-slate-200 p-8 shadow-md border-l-[12px] border-l-slate-900">
+                              <div className="flex justify-between items-start mb-6">
+                                <div>
+                                  <p className="text-xs font-black text-slate-400 mb-1 uppercase tracking-[0.2em]">{req.studentId} • {req.date}</p>
+                                  <h4 className="font-black text-2xl text-slate-900 tracking-tighter">{req.name}</h4>
+                                </div>
+                                <button onClick={() => deleteRequest(req.id)} className="p-4 text-slate-200 hover:text-rose-600 bg-slate-50 rounded-2xl border border-slate-100 shadow-sm"><Trash2 size={28} /></button>
+                              </div>
+                              <div className="bg-slate-100 p-6 rounded-3xl text-lg text-slate-800 font-bold leading-relaxed shadow-inner border border-slate-200">{req.memo}</div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ) : (
+                      <div className="bg-white rounded-[3rem] border border-slate-200 overflow-hidden shadow-2xl grid grid-cols-2 divide-x divide-y divide-slate-100 border-b-8 border-slate-100">
+                        {INITIAL_STUDENT_DATA.map((student) => (
+                          <button key={student.id} onClick={() => selectStudentFromAdmin(student)} className="p-8 text-left hover:bg-slate-100 transition-all group flex items-center justify-between">
+                            <div>
+                              <p className="text-xs font-black text-slate-300 group-hover:text-slate-500 uppercase tracking-widest mb-1">{student.id}</p>
+                              <p className="text-xl font-black text-slate-900 group-hover:text-black tracking-tight">{student.name}</p>
+                            </div>
+                            <ChevronRight size={24} className="text-slate-200 group-hover:text-slate-900 group-hover:translate-x-1 transition-all" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          <footer className="w-full max-w-md mt-auto pt-20 flex flex-col items-center gap-6 opacity-30 hover:opacity-100 transition-opacity">
+            <div className="flex justify-between w-full px-6 items-center text-slate-500">
+              <p className="text-[10px] font-black uppercase tracking-[0.4em]">Verified Schedule System 2026</p>
+              <button onClick={() => setView('admin_auth')} className="flex items-center gap-2 hover:text-slate-900 text-xs font-black transition-all">
+                <Unlock size={14} /> Admin Panel
+              </button>
+            </div>
+          </footer>
+
+          {showToast && (
+            <div className="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-10 py-6 rounded-[2.5rem] shadow-2xl flex items-center gap-5 z-50 border border-slate-700 border-b-4 border-emerald-500">
+              <div className="bg-emerald-500 p-2 rounded-full"><CheckCircle2 className="text-white" size={24} /></div>
+              <span className="font-black text-lg tracking-tight uppercase italic">Success</span>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
